@@ -29,10 +29,7 @@ class Nis2Mapping(BaseModel):
     area: str
 
 
-class Detect(BaseModel):
-    """Naive matcher: resource type(s) + a single attribute condition."""
-
-    resource_types: list[str]
+class Condition(BaseModel):
     attribute: str
     operator: Literal[
         "equals",
@@ -43,6 +40,13 @@ class Detect(BaseModel):
         "not_exists",
     ]
     value: Any = None
+
+
+class Detect(BaseModel):
+    """Naive matcher: resource type(s) + attribute conditions, all of which must hold (AND)."""
+
+    resource_types: list[str]
+    conditions: list[Condition]
 
 
 class Check(BaseModel):

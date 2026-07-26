@@ -1,0 +1,16 @@
+id: BACKUP-002
+title: RDS instance does not have deletion protection enabled
+nis2:
+  article: "21(2)(c)"
+  area: "Backup and recovery, crisis management"
+severity: medium
+targets: [terraform]
+detect:
+  resource_types: [aws_db_instance]
+  conditions:
+    - attribute: deletion_protection
+      operator: equals
+      value: false
+remediation: >
+  Set deletion_protection = true to prevent accidental or malicious
+  deletion of a production database during an incident.

@@ -1,0 +1,16 @@
+id: ACCESS-002
+title: Security group allows ingress from the entire internet
+nis2:
+  article: "21(2)(i)"
+  area: "Access control and asset management"
+severity: high
+targets: [terraform]
+detect:
+  resource_types: [aws_security_group]
+  conditions:
+    - attribute: ingress.cidr_blocks
+      operator: contains
+      value: "0.0.0.0/0"
+remediation: >
+  Restrict the ingress rule's cidr_blocks to known, trusted ranges
+  (VPN, office IPs, other security groups) instead of 0.0.0.0/0.

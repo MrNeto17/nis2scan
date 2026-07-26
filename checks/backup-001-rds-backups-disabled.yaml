@@ -1,0 +1,16 @@
+id: BACKUP-001
+title: RDS instance has automated backups disabled
+nis2:
+  article: "21(2)(c)"
+  area: "Backup and recovery, crisis management"
+severity: high
+targets: [terraform]
+detect:
+  resource_types: [aws_db_instance]
+  conditions:
+    - attribute: backup_retention_period
+      operator: equals
+      value: 0
+remediation: >
+  Set backup_retention_period to at least 7 (days) so point-in-time
+  recovery is available after data loss or a ransomware incident.

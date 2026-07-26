@@ -4,14 +4,14 @@ from nis2scan.engine import evaluate, run_checks
 from nis2scan.models import Check, Detect, Nis2Mapping, Resource, Severity
 
 
-def _check(**detect_kwargs) -> Check:
+def _check(resource_types: list[str], *conditions: dict) -> Check:
     return Check(
         id="TEST-001",
         title="Example check",
         nis2=Nis2Mapping(article="21(2)(h)", area="Cryptography and encryption"),
         severity=Severity.high,
         targets=["terraform"],
-        detect=Detect(**detect_kwargs),
+        detect=Detect(resource_types=resource_types, conditions=list(conditions)),
         remediation="Fix it.",
     )
 
@@ -28,7 +28,7 @@ def _resource(resource_type: str, attributes: dict, line: int = 1) -> Resource:
 
 def test_equals_operator_matches() -> None:
     check = _check(
-        resource_types=["aws_s3_bucket"], attribute="acl", operator="equals", value="public-read"
+        ["aws_s3_bucket"], {"attribute": "acl", "operator": "equals", "value": "public-read"}
     )
     assert evaluate(check, _resource("aws_s3_bucket", {"acl": "public-read"})) is True
     assert evaluate(check, _resource("aws_s3_bucket", {"acl": "private"})) is False
@@ -36,7 +36,7 @@ def test_equals_operator_matches() -> None:
 
 def test_resource_type_must_match() -> None:
     check = _check(
-        resource_types=["aws_s3_bucket"], attribute="acl", operator="equals", value="public-read"
+        ["aws_s3_bucket"], {"attribute": "acl", "operator": "equals", "value": "public-read"}
     )
     other = _resource("aws_iam_policy", {"acl": "public-read"})
     assert evaluate(check, other) is False
@@ -44,10 +44,8 @@ def test_resource_type_must_match() -> None:
 
 def test_contains_operator_on_nested_list_attribute() -> None:
     check = _check(
-        resource_types=["aws_security_group"],
-        attribute="ingress.cidr_blocks",
-        operator="contains",
-        value="0.0.0.0",
+        ["aws_security_group"],
+        {"attribute": "ingress.cidr_blocks", "operator": "contains", "value": "0.0.0.0"},
     )
     resource = _resource(
         "aws_security_group",
@@ -57,14 +55,27 @@ def test_contains_operator_on_nested_list_attribute() -> None:
 
 
 def test_not_exists_operator() -> None:
-    check = _check(resource_types=["aws_s3_bucket"], attribute="encryption", operator="not_exists")
+    check = _check(["aws_s3_bucket"], {"attribute": "encryption", "operator": "not_exists"})
     assert evaluate(check, _resource("aws_s3_bucket", {"acl": "private"})) is True
     assert evaluate(check, _resource("aws_s3_bucket", {"encryption": "aes256"})) is False
 
 
+def test_multiple_conditions_are_anded() -> None:
+    check = _check(
+        ["module"],
+        {"attribute": "source", "operator": "contains", "value": "github.com"},
+        {"attribute": "source", "operator": "not_contains", "value": "?ref="},
+    )
+    assert evaluate(check, _resource("module", {"source": "github.com/foo/bar"})) is True
+    assert evaluate(check, _resource("module", {"source": "github.com/foo/bar?ref=v1.0"})) is False
+    assert evaluate(check, _resource("module", {"source": "terraform-aws-modules/vpc/aws"})) is (
+        False
+    )
+
+
 def test_run_checks_produces_finding_with_file_and_line() -> None:
     check = _check(
-        resource_types=["aws_s3_bucket"], attribute="acl", operator="equals", value="public-read"
+        ["aws_s3_bucket"], {"attribute": "acl", "operator": "equals", "value": "public-read"}
     )
     resource = _resource("aws_s3_bucket", {"acl": "public-read"}, line=42)
 

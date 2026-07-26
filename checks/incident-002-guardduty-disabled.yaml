@@ -1,0 +1,16 @@
+id: INCIDENT-002
+title: GuardDuty threat detection is disabled
+nis2:
+  article: "21(2)(b)"
+  area: "Incident handling"
+severity: high
+targets: [terraform]
+detect:
+  resource_types: [aws_guardduty_detector]
+  conditions:
+    - attribute: enable
+      operator: equals
+      value: false
+remediation: >
+  Set enable = true so GuardDuty keeps analyzing account activity and
+  can flag an ongoing incident early.

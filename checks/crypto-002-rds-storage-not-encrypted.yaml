@@ -1,0 +1,17 @@
+id: CRYPTO-002
+title: RDS instance storage is not encrypted
+nis2:
+  article: "21(2)(h)"
+  area: "Cryptography and encryption"
+severity: critical
+targets: [terraform]
+detect:
+  resource_types: [aws_db_instance]
+  conditions:
+    - attribute: storage_encrypted
+      operator: equals
+      value: false
+remediation: >
+  Set storage_encrypted = true. For an existing unencrypted instance,
+  restore from an encrypted snapshot since encryption cannot be enabled
+  in place.

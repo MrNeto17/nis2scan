@@ -1,0 +1,16 @@
+id: VULN-002
+title: Lambda function uses a deprecated, unsupported runtime
+nis2:
+  article: "21(2)(e)"
+  area: "Security in acquisition, development and maintenance (incl. vulnerability handling)"
+severity: high
+targets: [terraform]
+detect:
+  resource_types: [aws_lambda_function]
+  conditions:
+    - attribute: runtime
+      operator: equals
+      value: nodejs12.x
+remediation: >
+  Upgrade to a currently supported runtime. Deprecated runtimes stop
+  receiving security patches from the vendor.

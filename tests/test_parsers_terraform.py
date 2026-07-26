@@ -48,3 +48,16 @@ def test_multiple_resources_get_distinct_line_numbers(tmp_path: Path) -> None:
     assert [r.line for r in resources] == [1, 5]
     sg = resources[1]
     assert sg.attributes["ingress"][0]["cidr_blocks"] == ["0.0.0.0/0"]
+
+
+def test_module_block_is_parsed_as_module_type(tmp_path: Path) -> None:
+    tf_file = tmp_path / "main.tf"
+    tf_file.write_text('module "vpc" {\n  source = "github.com/example/terraform-vpc"\n}\n')
+
+    resources = parse_file(tf_file)
+
+    assert len(resources) == 1
+    assert resources[0].type == "module"
+    assert resources[0].name == "vpc"
+    assert resources[0].attributes["source"] == "github.com/example/terraform-vpc"
+    assert resources[0].line == 1

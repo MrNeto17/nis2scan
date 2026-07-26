@@ -1,0 +1,16 @@
+id: ACCESS-003
+title: RDS instance is publicly accessible
+nis2:
+  article: "21(2)(i)"
+  area: "Access control and asset management"
+severity: critical
+targets: [terraform]
+detect:
+  resource_types: [aws_db_instance]
+  conditions:
+    - attribute: publicly_accessible
+      operator: equals
+      value: true
+remediation: >
+  Set publicly_accessible = false and reach the database through a VPN,
+  bastion host, or peered VPC instead of exposing it to the internet.

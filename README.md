@@ -4,7 +4,7 @@
 
 > ⚠️ Work in progress. See [ROADMAP.md](ROADMAP.md) for current status.
 
-<!-- TODO: add screenshot of the HTML gap report here as soon as Phase 1 renders one -->
+<!-- TODO: replace with an actual screenshot of the HTML gap report once one is captured manually -->
 
 ## Why
 
@@ -21,12 +21,12 @@ $ nis2scan scan ./infra --report report.html
 
   nis2scan v0.1.0 — scanning ./infra
 
-  ✔ Parsed 14 Terraform files, 3 Ansible playbooks
-  ✖ 7 findings across 4 NIS2 requirement areas
+  Parsed 11 resources against 15 checks
+  ✖ 15 findings
 
-  CRITICAL  [Art. 21(2)(d)] TLS not enforced on log shipping endpoint     infra/logging.tf:42
-  HIGH      [Art. 21(2)(i)] IAM policy allows wildcard actions            infra/iam.tf:17
-  HIGH      [Art. 21(2)(b)] No log retention policy configured            playbooks/syslog.yml:8
+  CRITICAL [Art. 21(2)(h)] Load balancer listener does not enforce TLS     infra/logging.tf:1
+  HIGH     [Art. 21(2)(i)] IAM policy grants wildcard actions              infra/iam.tf:1
+  CRITICAL [Art. 21(2)(b)] CloudTrail logging is disabled                  infra/cloudtrail.tf:1
   ...
 
   Gap report written to report.html
@@ -38,17 +38,21 @@ Each check is declarative YAML: a detection rule, the NIS2 article it maps to, s
 
 Checks map to the cybersecurity risk-management measures in **Article 21(2)** of the Directive:
 
-| Area | Article | Status |
+| Area | Article | Checks |
 |---|---|---|
-| Incident handling | 21(2)(b) | 🚧 |
-| Backup & recovery, crisis management | 21(2)(c) | 🚧 |
-| Supply chain security | 21(2)(d) | 🚧 |
-| Security in acquisition, development & maintenance (incl. vulnerability handling) | 21(2)(e) | 🚧 |
-| Policies to assess effectiveness of measures | 21(2)(f) | planned |
-| Cyber hygiene & training | 21(2)(g) | planned |
-| Cryptography & encryption | 21(2)(h) | 🚧 |
-| Access control & asset management | 21(2)(i) | 🚧 |
-| MFA & secured communications | 21(2)(j) | 🚧 |
+| Incident handling | 21(2)(b) | 2 |
+| Backup & recovery, crisis management | 21(2)(c) | 2 |
+| Supply chain security | 21(2)(d) | 2 |
+| Security in acquisition, development & maintenance (incl. vulnerability handling) | 21(2)(e) | 2 |
+| Policies to assess effectiveness of measures | 21(2)(f) | not mapped yet |
+| Cyber hygiene & training | 21(2)(g) | not mapped yet |
+| Cryptography & encryption | 21(2)(h) | 3 |
+| Access control & asset management | 21(2)(i) | 4 |
+| MFA & secured communications | 21(2)(j) | not mapped yet |
+
+15 checks total. `nis2scan checks list` always reflects the current, real count — the table above may lag behind it.
+
+(f), (g) and (j) don't have checks yet: they're hard to verify reliably from static infrastructure code alone (training records, effectiveness reviews, MFA enforcement), and a wrong article citation is worse than a missing one.
 
 ## Install & usage
 
@@ -71,23 +75,32 @@ Exit code is non-zero when findings at or above the configured severity threshol
 
 ## Writing checks
 
-Checks live in `checks/` as YAML. Example:
+Checks live in `checks/` as YAML. `detect` names the resource type(s) to match and a list of
+attribute conditions — all conditions must hold (AND) for the check to fire. Supported operators:
+`equals`, `not_equals`, `contains`, `not_contains`, `exists`, `not_exists`. Example:
 
 ```yaml
 id: TLS-001
-title: Log shipping must use TLS
+title: Load balancer listener does not enforce TLS
 nis2:
   article: "21(2)(h)"
   area: "Cryptography and encryption"
 severity: critical
 targets: [terraform]
 detect:
-  resource: "aws_instance|docker_container"
-  condition: "port 514 exposed without tls wrapper"
+  resource_types: [aws_lb_listener, aws_elb]
+  conditions:
+    - attribute: protocol
+      operator: equals
+      value: HTTP
 remediation: >
-  Configure syslog forwarding over TLS (RFC 5425, port 6514) and disable
-  plaintext syslog listeners. See docs/remediation/tls-syslog.md.
+  Configure the listener to use HTTPS or TLS protocol with a valid ACM
+  certificate, and redirect any plaintext HTTP listener to it.
 ```
+
+`attribute` supports dotted paths into nested Terraform blocks, e.g. `ingress.cidr_blocks` walks
+into every `ingress { ... }` block on a resource. Every check needs a test in `tests/test_checks.py`
+with a snippet that triggers it and one that doesn't.
 
 ## Disclaimer
 

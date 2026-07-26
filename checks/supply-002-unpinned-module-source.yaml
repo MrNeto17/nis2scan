@@ -1,0 +1,20 @@
+id: SUPPLY-002
+title: Module is sourced from a VCS URL without a pinned ref
+nis2:
+  article: "21(2)(d)"
+  area: "Supply chain security"
+severity: medium
+targets: [terraform]
+detect:
+  resource_types: [module]
+  conditions:
+    - attribute: source
+      operator: contains
+      value: "github.com"
+    - attribute: source
+      operator: not_contains
+      value: "?ref="
+remediation: >
+  Pin the module to a specific tag or commit with a "?ref=" query string
+  (or migrate it to a versioned registry module), so upstream changes
+  can't silently change what gets deployed.

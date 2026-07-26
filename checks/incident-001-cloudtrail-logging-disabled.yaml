@@ -1,0 +1,16 @@
+id: INCIDENT-001
+title: CloudTrail logging is disabled
+nis2:
+  article: "21(2)(b)"
+  area: "Incident handling"
+severity: critical
+targets: [terraform]
+detect:
+  resource_types: [aws_cloudtrail]
+  conditions:
+    - attribute: enable_logging
+      operator: equals
+      value: false
+remediation: >
+  Set enable_logging = true. Without an audit trail, detecting and
+  investigating an incident becomes guesswork.

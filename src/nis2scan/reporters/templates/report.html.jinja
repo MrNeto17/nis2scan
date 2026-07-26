@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nis2scan gap report</title>
+<style>
+  :root {
+    --critical: #b91c1c;
+    --high: #dc2626;
+    --medium: #d97706;
+    --low: #2563eb;
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+  .subtitle { color: var(--muted); margin: 0 0 1.5rem; }
+  .summary {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .stat { min-width: 110px; }
+  .stat .count { font-size: 1.8rem; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.85rem; }
+  .stat.critical .count { color: var(--critical); }
+  .stat.high .count { color: var(--high); }
+  .stat.medium .count { color: var(--medium); }
+  .stat.low .count { color: var(--low); }
+  .bar {
+    display: flex;
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    flex: 1 1 100%;
+    background: var(--border);
+    min-width: 200px;
+  }
+  .bar span { display: block; height: 100%; }
+  .bar .critical { background: var(--critical); }
+  .bar .high { background: var(--high); }
+  .bar .medium { background: var(--medium); }
+  .bar .low { background: var(--low); }
+  .area {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+  }
+  .area h2 {
+    margin: 0;
+    padding: 0.9rem 1.25rem;
+    font-size: 1.05rem;
+    border-bottom: 1px solid var(--border);
+    background: #f1f5f9;
+  }
+  .finding {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .finding:last-child { border-bottom: none; }
+  .finding-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: white;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+  }
+  .badge.critical { background: var(--critical); }
+  .badge.high { background: var(--high); }
+  .badge.medium { background: var(--medium); }
+  .badge.low { background: var(--low); }
+  .finding-title { font-weight: 600; }
+  .finding-meta {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 0.15rem;
+  }
+  .remediation {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    background: #f8fafc;
+    border-left: 3px solid var(--border);
+    padding: 0.5rem 0.75rem;
+  }
+  .no-findings {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2rem;
+    text-align: center;
+    color: var(--muted);
+  }
+  footer {
+    margin-top: 2rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+  <h1>nis2scan gap report</h1>
+  <p class="subtitle">Scanned {{ scan_path }} &mdash; {{ resource_count }} resources against {{ check_count }} checks</p>
+
+  <div class="summary">
+    {% for sev in ["critical", "high", "medium", "low"] %}
+    <div class="stat {{ sev }}">
+      <div class="count">{{ severity_counts[sev] }}</div>
+      <div class="label">{{ sev }}</div>
+    </div>
+    {% endfor %}
+    <div class="bar">
+      {% for sev in ["critical", "high", "medium", "low"] %}
+        {% if severity_counts[sev] %}
+        <span class="{{ sev }}" style="width: {{ (severity_counts[sev] / total * 100) if total else 0 }}%"></span>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if not findings_by_area %}
+  <div class="no-findings">No findings. Nothing to fix right now.</div>
+  {% endif %}
+
+  {% for area, findings in findings_by_area.items() %}
+  <div class="area">
+    <h2>{{ area }}</h2>
+    {% for finding in findings %}
+    <div class="finding">
+      <div class="finding-head">
+        <span class="badge {{ finding.severity }}">{{ finding.severity }}</span>
+        <span class="finding-title">{{ finding.title }}</span>
+      </div>
+      <div class="finding-meta">
+        Art. {{ finding.nis2.article }} &middot; {{ finding.source_file }}:{{ finding.line }} &middot; {{ finding.check_id }}
+      </div>
+      <div class="remediation">{{ finding.remediation }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <footer>
+    nis2scan supports compliance work; it does not certify compliance. See the project README for the full disclaimer.
+  </footer>
+</body>
+</html>

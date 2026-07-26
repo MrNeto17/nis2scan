@@ -1,0 +1,17 @@
+id: VULN-001
+title: RDS instance does not auto-apply minor version patches
+nis2:
+  article: "21(2)(e)"
+  area: "Security in acquisition, development and maintenance (incl. vulnerability handling)"
+severity: medium
+targets: [terraform]
+detect:
+  resource_types: [aws_db_instance]
+  conditions:
+    - attribute: auto_minor_version_upgrade
+      operator: equals
+      value: false
+remediation: >
+  Set auto_minor_version_upgrade = true so security patches released in
+  minor engine versions are applied automatically during the maintenance
+  window.

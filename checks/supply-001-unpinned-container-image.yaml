@@ -1,0 +1,16 @@
+id: SUPPLY-001
+title: Container image is not pinned to a fixed tag
+nis2:
+  article: "21(2)(d)"
+  area: "Supply chain security"
+severity: medium
+targets: [terraform]
+detect:
+  resource_types: [docker_container]
+  conditions:
+    - attribute: image
+      operator: contains
+      value: ":latest"
+remediation: >
+  Pin the image to a specific digest or version tag so deployments are
+  reproducible and you know exactly what code is running.

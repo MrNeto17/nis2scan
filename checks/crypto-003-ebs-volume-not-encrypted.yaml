@@ -1,0 +1,16 @@
+id: CRYPTO-003
+title: EBS volume is not encrypted
+nis2:
+  article: "21(2)(h)"
+  area: "Cryptography and encryption"
+severity: high
+targets: [terraform]
+detect:
+  resource_types: [aws_ebs_volume]
+  conditions:
+    - attribute: encrypted
+      operator: equals
+      value: false
+remediation: >
+  Set encrypted = true, optionally with a customer-managed KMS key via
+  kms_key_id, so data at rest is protected.

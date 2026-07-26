@@ -14,9 +14,10 @@ severity: high
 targets: [terraform]
 detect:
   resource_types: [aws_s3_bucket]
-  attribute: acl
-  operator: equals
-  value: public-read
+  conditions:
+    - attribute: acl
+      operator: equals
+      value: public-read
 remediation: Do the right thing.
 """
 
@@ -29,7 +30,7 @@ def test_loads_valid_check(tmp_path: Path) -> None:
 
     assert check.id == "TEST-001"
     assert check.nis2.article == "21(2)(h)"
-    assert check.detect.operator == "equals"
+    assert check.detect.conditions[0].operator == "equals"
 
 
 def test_malformed_yaml_names_the_file(tmp_path: Path) -> None:

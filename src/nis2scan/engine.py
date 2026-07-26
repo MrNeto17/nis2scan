@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from nis2scan.models import Check, Detect, Finding, Resource
+from nis2scan.models import Check, Condition, Finding, Resource
 
 
 def _resolve(attributes: dict[str, Any], path: list[str]) -> list[Any]:
@@ -36,21 +36,21 @@ def _resolve(attributes: dict[str, Any], path: list[str]) -> list[Any]:
     return []
 
 
-def _matches(detect: Detect, resolved: list[Any]) -> bool:
-    op = detect.operator
+def _matches(condition: Condition, resolved: list[Any]) -> bool:
+    op = condition.operator
     if op == "exists":
         return len(resolved) > 0
     if op == "not_exists":
         return len(resolved) == 0
     if op == "equals":
-        return any(v == detect.value for v in resolved)
+        return any(v == condition.value for v in resolved)
     if op == "not_equals":
-        return len(resolved) > 0 and all(v != detect.value for v in resolved)
+        return len(resolved) > 0 and all(v != condition.value for v in resolved)
     if op == "contains":
-        return any(detect.value in v for v in resolved if isinstance(v, str))
+        return any(condition.value in v for v in resolved if isinstance(v, str))
     if op == "not_contains":
         return len(resolved) > 0 and all(
-            not (isinstance(v, str) and detect.value in v) for v in resolved
+            not (isinstance(v, str) and condition.value in v) for v in resolved
         )
     raise ValueError(f"unknown operator: {op}")  # pragma: no cover — unreachable, enum-validated
 
@@ -58,8 +58,10 @@ def _matches(detect: Detect, resolved: list[Any]) -> bool:
 def evaluate(check: Check, resource: Resource) -> bool:
     if resource.type not in check.detect.resource_types:
         return False
-    resolved = _resolve(resource.attributes, check.detect.attribute.split("."))
-    return _matches(check.detect, resolved)
+    return all(
+        _matches(condition, _resolve(resource.attributes, condition.attribute.split(".")))
+        for condition in check.detect.conditions
+    )
 
 
 def run_checks(checks: list[Check], resources: list[Resource]) -> list[Finding]:
