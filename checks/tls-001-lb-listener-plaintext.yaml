@@ -1,0 +1,15 @@
+id: TLS-001
+title: Load balancer listener does not enforce TLS
+nis2:
+  article: "21(2)(h)"
+  area: "Cryptography and encryption"
+severity: critical
+targets: [terraform]
+detect:
+  resource_types: [aws_lb_listener, aws_elb]
+  attribute: protocol
+  operator: equals
+  value: HTTP
+remediation: >
+  Configure the listener to use HTTPS or TLS protocol with a valid ACM
+  certificate, and redirect any plaintext HTTP listener to it.

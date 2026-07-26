@@ -1,0 +1,15 @@
+id: STORAGE-001
+title: S3 bucket is publicly readable
+nis2:
+  article: "21(2)(i)"
+  area: "Access control and asset management"
+severity: critical
+targets: [terraform]
+detect:
+  resource_types: [aws_s3_bucket]
+  attribute: acl
+  operator: equals
+  value: public-read
+remediation: >
+  Set the bucket ACL to "private" and use bucket policies or presigned
+  URLs for any access that must be shared externally.
