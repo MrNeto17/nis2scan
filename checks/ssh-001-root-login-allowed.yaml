@@ -1,0 +1,19 @@
+id: SSH-001
+title: SSH allows root login
+nis2:
+  article: "21(2)(i)"
+  area: "Access control and asset management"
+severity: critical
+targets: [ansible]
+detect:
+  resource_types: [lineinfile]
+  conditions:
+    - attribute: path
+      operator: equals
+      value: /etc/ssh/sshd_config
+    - attribute: line
+      operator: contains
+      value: "PermitRootLogin yes"
+remediation: >
+  Set "PermitRootLogin no" in sshd_config and authenticate as a regular
+  user, escalating with sudo when root access is actually needed.

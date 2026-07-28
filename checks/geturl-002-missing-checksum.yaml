@@ -1,0 +1,16 @@
+id: GETURL-002
+title: Downloaded file has no checksum verification
+nis2:
+  article: "21(2)(d)"
+  area: "Supply chain security"
+severity: medium
+targets: [ansible]
+detect:
+  resource_types: [get_url]
+  conditions:
+    - attribute: checksum
+      operator: not_exists
+remediation: >
+  Add a checksum parameter (e.g. "sha256:<hash>") so the task fails
+  instead of silently installing content that doesn't match what you
+  expect.

@@ -4,25 +4,28 @@ from nis2scan.engine import evaluate, run_checks
 from nis2scan.models import Check, Detect, Nis2Mapping, Resource, Severity
 
 
-def _check(resource_types: list[str], *conditions: dict) -> Check:
+def _check(resource_types: list[str], *conditions: dict, targets: list[str] | None = None) -> Check:
     return Check(
         id="TEST-001",
         title="Example check",
         nis2=Nis2Mapping(article="21(2)(h)", area="Cryptography and encryption"),
         severity=Severity.high,
-        targets=["terraform"],
+        targets=targets or ["terraform"],
         detect=Detect(resource_types=resource_types, conditions=list(conditions)),
         remediation="Fix it.",
     )
 
 
-def _resource(resource_type: str, attributes: dict, line: int = 1) -> Resource:
+def _resource(
+    resource_type: str, attributes: dict, line: int = 1, source: str = "terraform"
+) -> Resource:
     return Resource(
         type=resource_type,
         name="thing",
         attributes=attributes,
         source_file=Path("main.tf"),
         line=line,
+        source=source,
     )
 
 
@@ -71,6 +74,19 @@ def test_multiple_conditions_are_anded() -> None:
     assert evaluate(check, _resource("module", {"source": "terraform-aws-modules/vpc/aws"})) is (
         False
     )
+
+
+def test_check_only_matches_resources_from_its_targets() -> None:
+    check = _check(
+        ["service"],
+        {"attribute": "state", "operator": "equals", "value": "stopped"},
+        targets=["ansible"],
+    )
+    ansible_resource = _resource("service", {"state": "stopped"}, source="ansible")
+    terraform_resource = _resource("service", {"state": "stopped"}, source="terraform")
+
+    assert evaluate(check, ansible_resource) is True
+    assert evaluate(check, terraform_resource) is False
 
 
 def test_run_checks_produces_finding_with_file_and_line() -> None:

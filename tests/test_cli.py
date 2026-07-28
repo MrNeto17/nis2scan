@@ -13,7 +13,7 @@ def test_scan_reports_findings_from_vulnerable_infra() -> None:
     result = runner.invoke(app, ["scan", str(EXAMPLES_DIR)])
 
     assert result.exit_code == 0
-    assert "15 findings" in result.stdout
+    assert "25 findings" in result.stdout
 
 
 def test_scan_fail_on_exits_nonzero_when_threshold_met() -> None:
@@ -36,7 +36,7 @@ def test_scan_format_json_is_valid_and_machine_stable(tmp_path: Path) -> None:
 
     assert result.exit_code == 0
     findings = json.loads(result.stdout)
-    assert len(findings) == 15
+    assert len(findings) == 25
     assert {"check_id", "title", "nis2", "severity", "source_file", "line", "remediation"} <= set(
         findings[0].keys()
     )

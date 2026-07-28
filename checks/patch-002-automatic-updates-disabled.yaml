@@ -1,0 +1,19 @@
+id: PATCH-002
+title: Automatic security updates are disabled
+nis2:
+  article: "21(2)(e)"
+  area: "Security in acquisition, development and maintenance (incl. vulnerability handling)"
+severity: medium
+targets: [ansible]
+detect:
+  resource_types: [service]
+  conditions:
+    - attribute: name
+      operator: equals
+      value: unattended-upgrades
+    - attribute: state
+      operator: equals
+      value: stopped
+remediation: >
+  Leave unattended-upgrades running so known vulnerabilities get patched
+  automatically instead of waiting for a manual maintenance window.

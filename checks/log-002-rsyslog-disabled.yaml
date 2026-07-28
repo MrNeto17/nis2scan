@@ -1,0 +1,19 @@
+id: LOG-002
+title: rsyslog service is disabled
+nis2:
+  article: "21(2)(b)"
+  area: "Incident handling"
+severity: high
+targets: [ansible]
+detect:
+  resource_types: [service]
+  conditions:
+    - attribute: name
+      operator: equals
+      value: rsyslog
+    - attribute: state
+      operator: equals
+      value: stopped
+remediation: >
+  Keep rsyslog running. Without it there's no local audit trail to
+  detect or investigate an incident.

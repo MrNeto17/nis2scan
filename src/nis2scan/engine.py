@@ -56,6 +56,8 @@ def _matches(condition: Condition, resolved: list[Any]) -> bool:
 
 
 def evaluate(check: Check, resource: Resource) -> bool:
+    if resource.source not in check.targets:
+        return False
     if resource.type not in check.detect.resource_types:
         return False
     return all(

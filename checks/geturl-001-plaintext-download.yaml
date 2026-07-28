@@ -1,0 +1,16 @@
+id: GETURL-001
+title: File downloaded over plaintext HTTP
+nis2:
+  article: "21(2)(d)"
+  area: "Supply chain security"
+severity: medium
+targets: [ansible]
+detect:
+  resource_types: [get_url]
+  conditions:
+    - attribute: url
+      operator: contains
+      value: "http://"
+remediation: >
+  Use an https:// URL so the download can't be tampered with in transit
+  by a man-in-the-middle.

@@ -22,6 +22,7 @@ class Resource(BaseModel):
     attributes: dict[str, Any]
     source_file: Path
     line: int
+    source: Literal["terraform", "ansible"]
 
 
 class Nis2Mapping(BaseModel):

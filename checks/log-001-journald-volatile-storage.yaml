@@ -1,0 +1,19 @@
+id: LOG-001
+title: journald logs are not persisted to disk
+nis2:
+  article: "21(2)(b)"
+  area: "Incident handling"
+severity: medium
+targets: [ansible]
+detect:
+  resource_types: [lineinfile]
+  conditions:
+    - attribute: path
+      operator: equals
+      value: /etc/systemd/journald.conf
+    - attribute: line
+      operator: contains
+      value: "Storage=volatile"
+remediation: >
+  Set "Storage=persistent" so logs survive a reboot and remain available
+  for incident investigation.

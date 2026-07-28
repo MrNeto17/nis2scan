@@ -1,0 +1,17 @@
+id: PATCH-001
+title: APT package installed without signature verification
+nis2:
+  article: "21(2)(e)"
+  area: "Security in acquisition, development and maintenance (incl. vulnerability handling)"
+severity: high
+targets: [ansible]
+detect:
+  resource_types: [apt]
+  conditions:
+    - attribute: allow_unauthenticated
+      operator: equals
+      value: true
+remediation: >
+  Remove allow_unauthenticated. Installing packages without verifying
+  their signature means you can't be sure the package wasn't tampered
+  with.

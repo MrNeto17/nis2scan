@@ -6,9 +6,15 @@ import pytest
 
 from nis2scan.engine import run_checks
 from nis2scan.loader import load_check_file
+from nis2scan.parsers.ansible import parse_file as parse_ansible_file
 from nis2scan.parsers.terraform import parse_file
 
 CHECKS_DIR = Path(__file__).resolve().parents[1] / "checks"
+
+
+def _playbook(task_yaml: str) -> str:
+    return "- hosts: all\n  tasks:\n" + task_yaml
+
 
 TLS_001_BAD = """
 resource "aws_lb_listener" "syslog_forwarder" {
@@ -255,3 +261,114 @@ def test_check_triggers_on_bad_and_not_on_good(
     good_tf = tmp_path / "good.tf"
     good_tf.write_text(good_snippet)
     assert len(run_checks([check], parse_file(good_tf))) == 0
+
+
+SSH_001_BAD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/ssh/sshd_config\n"
+    '        line: "PermitRootLogin yes"\n'
+)
+SSH_001_GOOD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/ssh/sshd_config\n"
+    '        line: "PermitRootLogin no"\n'
+)
+
+SSH_002_BAD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/ssh/sshd_config\n"
+    '        line: "PasswordAuthentication yes"\n'
+)
+SSH_002_GOOD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/ssh/sshd_config\n"
+    '        line: "PasswordAuthentication no"\n'
+)
+
+SSH_003_BAD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/ssh/sshd_config\n"
+    '        line: "PermitEmptyPasswords yes"\n'
+)
+SSH_003_GOOD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/ssh/sshd_config\n"
+    '        line: "PermitEmptyPasswords no"\n'
+)
+
+SECRET_001_BAD = _playbook(
+    '    - name: t\n      user:\n        name: deploy\n        password: "hunter2"\n'
+)
+SECRET_001_GOOD = _playbook(
+    "    - name: t\n      user:\n        name: deploy\n"
+    '        password: "{{ vault_deploy_password }}"\n'
+)
+
+PATCH_001_BAD = _playbook(
+    "    - name: t\n      apt:\n        name: nginx\n        allow_unauthenticated: true\n"
+)
+PATCH_001_GOOD = _playbook("    - name: t\n      apt:\n        name: nginx\n")
+
+PATCH_002_BAD = _playbook(
+    "    - name: t\n      service:\n        name: unattended-upgrades\n        state: stopped\n"
+)
+PATCH_002_GOOD = _playbook(
+    "    - name: t\n      service:\n        name: unattended-upgrades\n        state: started\n"
+)
+
+LOG_001_BAD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/systemd/journald.conf\n"
+    '        line: "Storage=volatile"\n'
+)
+LOG_001_GOOD = _playbook(
+    "    - name: t\n      lineinfile:\n        path: /etc/systemd/journald.conf\n"
+    '        line: "Storage=persistent"\n'
+)
+
+LOG_002_BAD = _playbook(
+    "    - name: t\n      service:\n        name: rsyslog\n        state: stopped\n"
+)
+LOG_002_GOOD = _playbook(
+    "    - name: t\n      service:\n        name: rsyslog\n        state: started\n"
+)
+
+GETURL_001_BAD = _playbook(
+    '    - name: t\n      get_url:\n        url: "http://example.com/x.sh"\n'
+    "        dest: /tmp/x.sh\n"
+)
+GETURL_001_GOOD = _playbook(
+    '    - name: t\n      get_url:\n        url: "https://example.com/x.sh"\n'
+    "        dest: /tmp/x.sh\n"
+)
+
+GETURL_002_BAD = _playbook(
+    '    - name: t\n      get_url:\n        url: "https://example.com/x.sh"\n'
+    "        dest: /tmp/x.sh\n"
+)
+GETURL_002_GOOD = _playbook(
+    '    - name: t\n      get_url:\n        url: "https://example.com/x.sh"\n'
+    '        dest: /tmp/x.sh\n        checksum: "sha256:abc123"\n'
+)
+
+
+@pytest.mark.parametrize(
+    ("check_file", "bad_snippet", "good_snippet"),
+    [
+        ("ssh-001-root-login-allowed.yaml", SSH_001_BAD, SSH_001_GOOD),
+        ("ssh-002-password-authentication-allowed.yaml", SSH_002_BAD, SSH_002_GOOD),
+        ("ssh-003-empty-passwords-allowed.yaml", SSH_003_BAD, SSH_003_GOOD),
+        ("secret-001-plaintext-user-password.yaml", SECRET_001_BAD, SECRET_001_GOOD),
+        ("patch-001-apt-unauthenticated.yaml", PATCH_001_BAD, PATCH_001_GOOD),
+        ("patch-002-automatic-updates-disabled.yaml", PATCH_002_BAD, PATCH_002_GOOD),
+        ("log-001-journald-volatile-storage.yaml", LOG_001_BAD, LOG_001_GOOD),
+        ("log-002-rsyslog-disabled.yaml", LOG_002_BAD, LOG_002_GOOD),
+        ("geturl-001-plaintext-download.yaml", GETURL_001_BAD, GETURL_001_GOOD),
+        ("geturl-002-missing-checksum.yaml", GETURL_002_BAD, GETURL_002_GOOD),
+    ],
+)
+def test_ansible_check_triggers_on_bad_and_not_on_good(
+    tmp_path: Path, check_file: str, bad_snippet: str, good_snippet: str
+) -> None:
+    check = load_check_file(CHECKS_DIR / check_file)
+
+    bad_yml = tmp_path / "bad.yml"
+    bad_yml.write_text(bad_snippet)
+    assert len(run_checks([check], parse_ansible_file(bad_yml))) == 1
+
+    good_yml = tmp_path / "good.yml"
+    good_yml.write_text(good_snippet)
+    assert len(run_checks([check], parse_ansible_file(good_yml))) == 0

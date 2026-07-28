@@ -43,6 +43,7 @@ def _parse_resource_blocks(path: Path, data: dict[str, Any], text: str) -> list[
                         attributes=_strip_block_markers(attributes),
                         source_file=path,
                         line=lines[index] if index < len(lines) else 1,
+                        source="terraform",
                     )
                 )
     return resources
@@ -61,6 +62,7 @@ def _parse_module_blocks(path: Path, data: dict[str, Any], text: str) -> list[Re
                     attributes=_strip_block_markers(attributes),
                     source_file=path,
                     line=lines[index] if index < len(lines) else 1,
+                    source="terraform",
                 )
             )
     return resources

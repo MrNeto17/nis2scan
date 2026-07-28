@@ -10,7 +10,8 @@ from rich.console import Console
 from nis2scan import __version__
 from nis2scan.engine import run_checks
 from nis2scan.loader import CheckLoadError, load_checks
-from nis2scan.parsers.terraform import parse_directory
+from nis2scan.parsers import ansible as ansible_parser
+from nis2scan.parsers import terraform as terraform_parser
 from nis2scan.reporters import html as html_reporter
 from nis2scan.reporters import json_out
 from nis2scan.reporters.console import print_findings
@@ -67,7 +68,7 @@ def scan(
         info.print(f"[bold red]Error loading checks:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
 
-    resources_found = parse_directory(path)
+    resources_found = terraform_parser.parse_directory(path) + ansible_parser.parse_directory(path)
     findings = run_checks(checks, resources_found)
 
     info.print(f"  Parsed {len(resources_found)} resources against {len(checks)} checks")

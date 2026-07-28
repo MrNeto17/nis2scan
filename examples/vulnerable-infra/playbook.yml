@@ -1,0 +1,53 @@
+- hosts: all
+  become: true
+  tasks:
+    - name: Allow root login over SSH
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        line: "PermitRootLogin yes"
+
+    - name: Allow password authentication over SSH
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        line: "PasswordAuthentication yes"
+
+    - name: Allow empty passwords over SSH
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        line: "PermitEmptyPasswords yes"
+
+    - name: Create deploy user
+      user:
+        name: deploy
+        password: "hunter2"
+
+    - name: Install nginx without verifying package signatures
+      apt:
+        name: nginx
+        allow_unauthenticated: true
+
+    - name: Disable automatic security updates
+      service:
+        name: unattended-upgrades
+        state: stopped
+
+    - name: Stop persisting journal logs to disk
+      lineinfile:
+        path: /etc/systemd/journald.conf
+        line: "Storage=volatile"
+
+    - name: Disable rsyslog
+      service:
+        name: rsyslog
+        state: stopped
+
+    - name: Download install script over plaintext HTTP
+      get_url:
+        url: "http://example.com/installer.sh"
+        dest: /tmp/installer.sh
+        checksum: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
+    - name: Download config without checksum verification
+      get_url:
+        url: "https://example.com/app-config.tar.gz"
+        dest: /tmp/app-config.tar.gz

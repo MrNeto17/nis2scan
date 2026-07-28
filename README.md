@@ -21,12 +21,12 @@ $ nis2scan scan ./infra --report report.html
 
   nis2scan v0.1.0 — scanning ./infra
 
-  Parsed 11 resources against 15 checks
-  ✖ 15 findings
+  Parsed 21 resources against 25 checks
+  ✖ 25 findings
 
   CRITICAL [Art. 21(2)(h)] Load balancer listener does not enforce TLS     infra/logging.tf:1
   HIGH     [Art. 21(2)(i)] IAM policy grants wildcard actions              infra/iam.tf:1
-  CRITICAL [Art. 21(2)(b)] CloudTrail logging is disabled                  infra/cloudtrail.tf:1
+  CRITICAL [Art. 21(2)(i)] SSH allows root login                          infra/playbook.yml:4
   ...
 
   Gap report written to report.html
@@ -40,17 +40,17 @@ Checks map to the cybersecurity risk-management measures in **Article 21(2)** of
 
 | Area | Article | Checks |
 |---|---|---|
-| Incident handling | 21(2)(b) | 2 |
+| Incident handling | 21(2)(b) | 4 |
 | Backup & recovery, crisis management | 21(2)(c) | 2 |
-| Supply chain security | 21(2)(d) | 2 |
-| Security in acquisition, development & maintenance (incl. vulnerability handling) | 21(2)(e) | 2 |
+| Supply chain security | 21(2)(d) | 4 |
+| Security in acquisition, development & maintenance (incl. vulnerability handling) | 21(2)(e) | 4 |
 | Policies to assess effectiveness of measures | 21(2)(f) | not mapped yet |
 | Cyber hygiene & training | 21(2)(g) | not mapped yet |
 | Cryptography & encryption | 21(2)(h) | 3 |
-| Access control & asset management | 21(2)(i) | 4 |
+| Access control & asset management | 21(2)(i) | 8 |
 | MFA & secured communications | 21(2)(j) | not mapped yet |
 
-15 checks total. `nis2scan checks list` always reflects the current, real count — the table above may lag behind it.
+25 checks total (15 Terraform, 10 Ansible). `nis2scan checks list` always reflects the current, real count — the table above may lag behind it.
 
 (f), (g) and (j) don't have checks yet: they're hard to verify reliably from static infrastructure code alone (training records, effectiveness reviews, MFA enforcement), and a wrong article citation is worse than a missing one.
 
@@ -71,6 +71,16 @@ Exit code is non-zero when findings at or above the configured severity threshol
 # .github/workflows/compliance.yml
 - name: NIS2 compliance scan
   run: nis2scan scan ./infra --fail-on high
+```
+
+Or use the bundled GitHub Action, which installs and runs `nis2scan` for you:
+
+```yaml
+- uses: MrNeto17/nis2scan@main
+  with:
+    path: ./infra
+    fail-on: high
+    report: nis2scan-report.html # optional
 ```
 
 ## Writing checks
