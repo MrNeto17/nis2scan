@@ -11,6 +11,7 @@ detect:
     - attribute: deletion_protection
       operator: equals
       value: false
+      default: false  # provider default: unprotected when omitted
 remediation: >
   Set deletion_protection = true to prevent accidental or malicious
   deletion of a production database during an incident.

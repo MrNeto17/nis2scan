@@ -11,6 +11,7 @@ detect:
     - attribute: storage_encrypted
       operator: equals
       value: false
+      default: false  # provider default: unencrypted when omitted
 remediation: >
   Set storage_encrypted = true. For an existing unencrypted instance,
   restore from an encrypted snapshot since encryption cannot be enabled

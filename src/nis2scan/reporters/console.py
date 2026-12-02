@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from rich.console import Console
+from rich.markup import escape
 
 from nis2scan.models import Finding, Severity
 
@@ -24,6 +25,7 @@ def print_findings(findings: list[Finding]) -> None:
         label = finding.severity.value.upper().ljust(8)
         console.print(
             f"[{style}]{label}[/{style}] "
-            f"[Art. {finding.nis2.article}] {finding.title}     "
-            f"{finding.source_file}:{finding.line}"
+            f"\\[Art. {finding.nis2.article}] {escape(finding.title)}  "
+            f"[dim]{escape(finding.resource)}[/dim]     "
+            f"{escape(str(finding.source_file))}:{finding.line}"
         )

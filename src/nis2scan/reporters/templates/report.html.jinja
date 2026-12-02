@@ -108,6 +108,9 @@
     border-left: 3px solid var(--border);
     padding: 0.5rem 0.75rem;
   }
+  .finding-meta code { font-size: 0.8rem; color: var(--text); }
+  .suppressed { opacity: 0.75; }
+  .suppressed .badge { filter: grayscale(0.6); }
   .no-findings {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -157,13 +160,31 @@
         <span class="finding-title">{{ finding.title }}</span>
       </div>
       <div class="finding-meta">
-        Art. {{ finding.nis2.article }} &middot; {{ finding.source_file }}:{{ finding.line }} &middot; {{ finding.check_id }}
+        Art. {{ finding.nis2.article }} &middot; <code>{{ finding.resource }}</code> &middot; {{ finding.source_file }}:{{ finding.line }} &middot; {{ finding.check_id }}
       </div>
       <div class="remediation">{{ finding.remediation }}</div>
     </div>
     {% endfor %}
   </div>
   {% endfor %}
+
+  {% if suppressed %}
+  <div class="area suppressed">
+    <h2>Accepted risks &mdash; {{ suppressed | length }} suppressed finding{{ "s" if suppressed | length != 1 }}</h2>
+    {% for item in suppressed %}
+    <div class="finding">
+      <div class="finding-head">
+        <span class="badge {{ item.finding.severity }}">{{ item.finding.severity }}</span>
+        <span class="finding-title">{{ item.finding.title }}</span>
+      </div>
+      <div class="finding-meta">
+        Art. {{ item.finding.nis2.article }} &middot; <code>{{ item.finding.resource }}</code> &middot; {{ item.finding.source_file }}:{{ item.finding.line }} &middot; {{ item.finding.check_id }}
+      </div>
+      <div class="remediation">Reason: {{ item.reason }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
 
   <footer>
     nis2scan supports compliance work; it does not certify compliance. See the project README for the full disclaimer.

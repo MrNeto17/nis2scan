@@ -1,0 +1,24 @@
+id: ACCESS-004
+title: Security group rule allows ingress from the entire internet
+nis2:
+  article: "21(2)(i)"
+  area: "Access control and asset management"
+severity: high
+targets: [terraform]
+detect:
+  resource_types: [aws_security_group_rule]
+  conditions:
+    - attribute: type
+      operator: equals
+      value: ingress
+    - any_of:
+        - attribute: cidr_blocks
+          operator: equals
+          value: "0.0.0.0/0"
+        - attribute: ipv6_cidr_blocks
+          operator: equals
+          value: "::/0"
+remediation: >
+  Restrict the rule's cidr_blocks / ipv6_cidr_blocks to known, trusted ranges
+  (VPN, office IPs) or reference a source security group instead of
+  0.0.0.0/0 or ::/0.
