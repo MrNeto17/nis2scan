@@ -14,6 +14,14 @@ inputs:
     description: "Path to write an HTML gap report"
     required: false
     default: ""
+  sarif:
+    description: "Path to write a SARIF file (upload it with github/codeql-action/upload-sarif)"
+    required: false
+    default: ""
+  config:
+    description: "Config file (default: .nis2scan.yml in the scanned directory, if present)"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -29,12 +37,24 @@ runs:
 
     - name: Run nis2scan scan
       shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_REPORT: ${{ inputs.report }}
+        INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_CONFIG: ${{ inputs.config }}
       run: |
-        args=("scan" "${{ inputs.path }}")
-        if [ -n "${{ inputs.fail-on }}" ]; then
-          args+=("--fail-on" "${{ inputs.fail-on }}")
+        args=("scan" "$INPUT_PATH")
+        if [ -n "$INPUT_FAIL_ON" ]; then
+          args+=("--fail-on" "$INPUT_FAIL_ON")
         fi
-        if [ -n "${{ inputs.report }}" ]; then
-          args+=("--report" "${{ inputs.report }}")
+        if [ -n "$INPUT_REPORT" ]; then
+          args+=("--report" "$INPUT_REPORT")
+        fi
+        if [ -n "$INPUT_SARIF" ]; then
+          args+=("--sarif" "$INPUT_SARIF")
+        fi
+        if [ -n "$INPUT_CONFIG" ]; then
+          args+=("--config" "$INPUT_CONFIG")
         fi
         nis2scan "${args[@]}"

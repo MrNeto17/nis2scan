@@ -30,14 +30,25 @@ jobs:
       # is expected to fail — it demonstrates the scan actually catching
       # something, without turning the whole pipeline red.
       - name: Scan examples/vulnerable-infra (expected to fail)
+        id: scan
         uses: ./
         continue-on-error: true
         with:
           path: examples/vulnerable-infra
           fail-on: high
           report: nis2scan-report.html
+          sarif: nis2scan.sarif
+      # A scan that "passes" on the vulnerable examples means the action is broken
+      # (e.g. the installed package shipped without its checks), not that the code is clean.
+      - name: Assert the scan caught the vulnerable examples
+        if: steps.scan.outcome != 'failure'
+        run: |
+          echo "::error::nis2scan did not fail on examples/vulnerable-infra"
+          exit 1
       - name: Upload gap report
         uses: actions/upload-artifact@v4
         with:
           name: nis2scan-report
-          path: nis2scan-report.html
+          path: |
+            nis2scan-report.html
+            nis2scan.sarif

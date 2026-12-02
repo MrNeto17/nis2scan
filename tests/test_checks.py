@@ -1,4 +1,4 @@
-"""Each check needs a triggering snippet and a clean snippet — see CLAUDE.md."""
+"""Each check needs a triggering snippet and a clean snippet (see "Writing checks" in README)."""
 
 from pathlib import Path
 
@@ -229,10 +229,63 @@ resource "aws_guardduty_detector" "main" {
 """
 
 
+ACCESS_004_BAD = """
+resource "aws_security_group_rule" "ssh" {
+  type        = "ingress"
+  from_port   = 22
+  to_port     = 22
+  cidr_blocks = ["0.0.0.0/0"]
+}
+"""
+
+ACCESS_004_GOOD = """
+resource "aws_security_group_rule" "egress_all" {
+  type        = "egress"
+  from_port   = 0
+  to_port     = 0
+  cidr_blocks = ["0.0.0.0/0"]
+}
+"""
+
+ACCESS_005_BAD = """
+resource "aws_vpc_security_group_ingress_rule" "rdp" {
+  from_port = 3389
+  cidr_ipv6 = "::/0"
+}
+"""
+
+ACCESS_005_GOOD = """
+resource "aws_vpc_security_group_ingress_rule" "rdp" {
+  from_port = 3389
+  cidr_ipv4 = "10.8.0.0/16"
+}
+"""
+
+STORAGE_002_BAD = """
+resource "aws_s3_bucket_public_access_block" "logs" {
+  bucket            = "company-audit-logs"
+  block_public_acls = true
+}
+"""
+
+STORAGE_002_GOOD = """
+resource "aws_s3_bucket_public_access_block" "logs" {
+  bucket                  = "company-audit-logs"
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+"""
+
+
 @pytest.mark.parametrize(
     ("check_file", "bad_snippet", "good_snippet"),
     [
         ("tls-001-lb-listener-plaintext.yaml", TLS_001_BAD, TLS_001_GOOD),
+        ("access-004-security-group-rule-open-to-world.yaml", ACCESS_004_BAD, ACCESS_004_GOOD),
+        ("access-005-vpc-ingress-rule-open-to-world.yaml", ACCESS_005_BAD, ACCESS_005_GOOD),
+        ("storage-002-s3-public-access-block-disabled.yaml", STORAGE_002_BAD, STORAGE_002_GOOD),
         ("iam-001-wildcard-policy.yaml", IAM_001_BAD, IAM_001_GOOD),
         ("storage-001-public-s3-bucket.yaml", STORAGE_001_BAD, STORAGE_001_GOOD),
         ("crypto-002-rds-storage-not-encrypted.yaml", CRYPTO_002_BAD, CRYPTO_002_GOOD),
@@ -261,6 +314,63 @@ def test_check_triggers_on_bad_and_not_on_good(
     good_tf = tmp_path / "good.tf"
     good_tf.write_text(good_snippet)
     assert len(run_checks([check], parse_file(good_tf))) == 0
+
+
+# Variants that the basic bad/good pair doesn't cover: insecure provider defaults
+# (attribute omitted), IPv6, values coming from variables, and the newer resource types.
+@pytest.mark.parametrize(
+    ("check_file", "snippet"),
+    [
+        ("crypto-002-rds-storage-not-encrypted.yaml", 'resource "aws_db_instance" "m" {}'),
+        ("crypto-003-ebs-volume-not-encrypted.yaml", 'resource "aws_ebs_volume" "d" {}'),
+        ("backup-002-rds-deletion-protection-disabled.yaml", 'resource "aws_db_instance" "m" {}'),
+        (
+            "access-002-security-group-open-to-world.yaml",
+            'resource "aws_security_group" "w" {\n  ingress {\n'
+            '    ipv6_cidr_blocks = ["::/0"]\n  }\n}\n',
+        ),
+        (
+            "access-002-security-group-open-to-world.yaml",
+            'variable "open" { default = ["0.0.0.0/0"] }\n'
+            'resource "aws_security_group" "w" {\n  ingress {\n'
+            "    cidr_blocks = var.open\n  }\n}\n",
+        ),
+        (
+            "storage-001-public-s3-bucket.yaml",
+            'resource "aws_s3_bucket_acl" "b" {\n  acl = "public-read-write"\n}\n',
+        ),
+        (
+            "storage-002-s3-public-access-block-disabled.yaml",
+            'resource "aws_s3_account_public_access_block" "acct" {}',
+        ),
+        (
+            "access-004-security-group-rule-open-to-world.yaml",
+            'resource "aws_security_group_rule" "r" {\n  type = "ingress"\n'
+            '  ipv6_cidr_blocks = ["::/0"]\n}\n',
+        ),
+    ],
+)
+def test_check_triggers_on_variant(tmp_path: Path, check_file: str, snippet: str) -> None:
+    check = load_check_file(CHECKS_DIR / check_file)
+    tf = tmp_path / "variant.tf"
+    tf.write_text(snippet)
+    assert len(run_checks([check], parse_file(tf))) == 1
+
+
+def test_access_002_ignores_private_ipv6_range(tmp_path: Path) -> None:
+    check = load_check_file(CHECKS_DIR / "access-002-security-group-open-to-world.yaml")
+    tf = tmp_path / "sg.tf"
+    tf.write_text(
+        'resource "aws_security_group" "w" {\n  ingress {\n'
+        '    ipv6_cidr_blocks = ["fd00::/8"]\n  }\n}\n'
+    )
+    assert run_checks([check], parse_file(tf)) == []
+
+
+def test_every_check_file_has_a_test() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    untested = [p.name for p in sorted(CHECKS_DIR.glob("*.yaml")) if p.name not in source]
+    assert untested == []
 
 
 SSH_001_BAD = _playbook(

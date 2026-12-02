@@ -11,6 +11,9 @@ detect:
     - attribute: encrypted
       operator: equals
       value: false
+      default: false  # provider default: unencrypted when omitted
 remediation: >
   Set encrypted = true, optionally with a customer-managed KMS key via
-  kms_key_id, so data at rest is protected.
+  kms_key_id, so data at rest is protected. If EBS encryption by default is
+  enabled account-wide, set encrypted = true anyway so the intent is explicit
+  in code, or suppress this check with that justification.

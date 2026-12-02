@@ -48,7 +48,7 @@ Rule of thumb: every phase ends with something **demoable** — a command that r
 - Kubernetes manifests as a target (network policies, pod security)
 - GitHub Actions workflow scanning (unpinned actions, excessive permissions)
 - PDF export of the gap report
-- Config file (`.nis2scan.yml`) for suppressions and severity overrides
+- [x] Config file (`.nis2scan.yml`) for suppressions and severity overrides
 - Mapping table NIS2 ↔ ISO 27001 controls (huge consulting value)
 
 ## Anti-goals

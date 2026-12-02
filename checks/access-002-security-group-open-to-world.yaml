@@ -7,10 +7,15 @@ severity: high
 targets: [terraform]
 detect:
   resource_types: [aws_security_group]
+  within: ingress
   conditions:
-    - attribute: ingress.cidr_blocks
-      operator: contains
-      value: "0.0.0.0/0"
+    - any_of:
+        - attribute: cidr_blocks
+          operator: equals
+          value: "0.0.0.0/0"
+        - attribute: ipv6_cidr_blocks
+          operator: equals
+          value: "::/0"
 remediation: >
-  Restrict the ingress rule's cidr_blocks to known, trusted ranges
-  (VPN, office IPs, other security groups) instead of 0.0.0.0/0.
+  Restrict the ingress rule's cidr_blocks / ipv6_cidr_blocks to known, trusted
+  ranges (VPN, office IPs, other security groups) instead of 0.0.0.0/0 or ::/0.

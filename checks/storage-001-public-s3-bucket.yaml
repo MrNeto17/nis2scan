@@ -6,11 +6,16 @@ nis2:
 severity: critical
 targets: [terraform]
 detect:
-  resource_types: [aws_s3_bucket]
+  # The acl argument on aws_s3_bucket is deprecated in favour of aws_s3_bucket_acl.
+  resource_types: [aws_s3_bucket, aws_s3_bucket_acl]
   conditions:
-    - attribute: acl
-      operator: equals
-      value: public-read
+    - any_of:
+        - attribute: acl
+          operator: equals
+          value: public-read
+        - attribute: acl
+          operator: equals
+          value: public-read-write
 remediation: >
   Set the bucket ACL to "private" and use bucket policies or presigned
   URLs for any access that must be shared externally.

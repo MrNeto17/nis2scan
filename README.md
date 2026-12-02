@@ -21,12 +21,12 @@ $ nis2scan scan ./infra --report report.html
 
   nis2scan v0.1.0 — scanning ./infra
 
-  Parsed 21 resources against 25 checks
-  ✖ 25 findings
+  Parsed 24 resources against 28 checks
+  ✖ 28 findings
 
-  CRITICAL [Art. 21(2)(h)] Load balancer listener does not enforce TLS     infra/logging.tf:1
-  HIGH     [Art. 21(2)(i)] IAM policy grants wildcard actions              infra/iam.tf:1
-  CRITICAL [Art. 21(2)(i)] SSH allows root login                          infra/playbook.yml:4
+  CRITICAL [Art. 21(2)(h)] Load balancer listener does not enforce TLS  aws_lb_listener.syslog_forwarder  infra/logging.tf:1
+  HIGH     [Art. 21(2)(i)] IAM policy grants wildcard actions  aws_iam_policy.admin_everything  infra/iam.tf:1
+  CRITICAL [Art. 21(2)(i)] SSH allows root login  Allow root login over SSH (lineinfile)  infra/playbook.yml:4
   ...
 
   Gap report written to report.html
@@ -47,10 +47,10 @@ Checks map to the cybersecurity risk-management measures in **Article 21(2)** of
 | Policies to assess effectiveness of measures | 21(2)(f) | not mapped yet |
 | Cyber hygiene & training | 21(2)(g) | not mapped yet |
 | Cryptography & encryption | 21(2)(h) | 3 |
-| Access control & asset management | 21(2)(i) | 8 |
+| Access control & asset management | 21(2)(i) | 11 |
 | MFA & secured communications | 21(2)(j) | not mapped yet |
 
-25 checks total (15 Terraform, 10 Ansible). `nis2scan checks list` always reflects the current, real count — the table above may lag behind it.
+28 checks total (18 Terraform, 10 Ansible). `nis2scan checks list` always reflects the current, real count — the table above may lag behind it.
 
 (f), (g) and (j) don't have checks yet: they're hard to verify reliably from static infrastructure code alone (training records, effectiveness reviews, MFA enforcement), and a wrong article citation is worse than a missing one.
 
@@ -61,11 +61,20 @@ pip install nis2scan        # (planned — for now: pip install -e .)
 
 nis2scan scan <path>                     # scan a directory
 nis2scan scan <path> --report out.html   # write HTML gap report
-nis2scan scan <path> --format json       # machine-readable output
+nis2scan scan <path> --sarif out.sarif   # write SARIF (GitHub code scanning)
+nis2scan scan <path> --format json       # machine-readable output on stdout (also: sarif)
+nis2scan scan <path> --fail-on high      # exit 1 if any finding is high or critical
 nis2scan checks list                     # list all checks and their NIS2 mapping
 ```
 
-Exit code is non-zero when findings at or above the configured severity threshold exist — so it drops straight into CI:
+Terraform variables are resolved from `variable` defaults, `locals`, `terraform.tfvars` and
+`*.auto.tfvars` in the same directory. Files that fail to parse are skipped with a warning
+instead of aborting the scan. `.terraform/`, `.git/`, virtualenvs and `node_modules/` are never
+scanned.
+
+Exit codes: `0` scan ran (threshold not met), `1` a finding at or above `--fail-on` exists,
+`2` the scan couldn't run (invalid option, check catalog or config). That makes it drop straight
+into CI:
 
 ```yaml
 # .github/workflows/compliance.yml
@@ -81,6 +90,50 @@ Or use the bundled GitHub Action, which installs and runs `nis2scan` for you:
     path: ./infra
     fail-on: high
     report: nis2scan-report.html # optional
+    sarif: nis2scan.sarif        # optional
+    config: .nis2scan.yml        # optional, defaults to <path>/.nis2scan.yml
+```
+
+To see findings in the repository's *Security → Code scanning* tab and as PR annotations, upload
+the SARIF file (the job needs `permissions: security-events: write`):
+
+```yaml
+- uses: github/codeql-action/upload-sarif@v3
+  if: always()
+  with:
+    sarif_file: nis2scan.sarif
+```
+
+## Suppressing findings
+
+Accepted risks shouldn't block CI forever — but they should stay visible. Suppressed findings are
+left out of the findings count and `--fail-on`, and listed with their reason in the HTML report and
+SARIF output.
+
+**Inline**, in a comment inside the resource/task or on the line right above it:
+
+```hcl
+# nis2scan:ignore STORAGE-001 -- public static website, no sensitive data
+resource "aws_s3_bucket" "website" {
+  acl = "public-read"
+}
+```
+
+Leave out the check ids to silence every check on that resource. The same comment works in
+Ansible YAML above a task.
+
+**In a config file**, `.nis2scan.yml` at the root of the scanned directory (or `--config`):
+
+```yaml
+skip_checks: [SUPPLY-001]            # never run these checks
+exclude_paths: ["legacy/*"]          # don't parse these files (globs relative to scan root)
+severity_overrides:
+  VULN-001: low
+ignore:                              # each rule needs a reason
+  - check: ACCESS-002                # check id, globs allowed ("SUPPLY-*"); default "*"
+    path: "bastion/*"                # file glob relative to scan root; default "*"
+    resource: aws_security_group.bastion  # resource address glob; default "*"
+    reason: "Bastion host, access restricted by NACL"
 ```
 
 ## Writing checks
@@ -109,8 +162,28 @@ remediation: >
 ```
 
 `attribute` supports dotted paths into nested Terraform blocks, e.g. `ingress.cidr_blocks` walks
-into every `ingress { ... }` block on a resource. Every check needs a test in `tests/test_checks.py`
-with a snippet that triggers it and one that doesn't.
+into every `ingress { ... }` block on a resource. A few more building blocks:
+
+- **`default`** — the value assumed when the attribute is absent. Use it when the provider's
+  default is the insecure one, so leaving the attribute out is caught too:
+  ```yaml
+  - attribute: storage_encrypted
+    operator: equals
+    value: false
+    default: false
+  ```
+- **`any_of`** — an OR-group of conditions:
+  ```yaml
+  - any_of:
+      - { attribute: cidr_blocks, operator: equals, value: "0.0.0.0/0" }
+      - { attribute: ipv6_cidr_blocks, operator: equals, value: "::/0" }
+  ```
+- **`within`** (on `detect`) — evaluate the conditions against each nested block on its own, so
+  they must all hold in the *same* block (e.g. `within: ingress` to mean "one ingress rule that is
+  both port 22 and open to the world", not "port 22 in one rule, 0.0.0.0/0 in another").
+
+Every check needs a test in `tests/test_checks.py` with a snippet that triggers it and one that
+doesn't — `test_every_check_file_has_a_test` fails otherwise.
 
 ## Disclaimer
 

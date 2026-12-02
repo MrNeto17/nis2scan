@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from nis2scan.models import Check, Condition, Finding, Resource
+from nis2scan.models import AnyOf, Check, Condition, Finding, Resource
 
 
 def _resolve(attributes: dict[str, Any], path: list[str]) -> list[Any]:
@@ -37,6 +37,9 @@ def _resolve(attributes: dict[str, Any], path: list[str]) -> list[Any]:
 
 
 def _matches(condition: Condition, resolved: list[Any]) -> bool:
+    if not resolved and condition.has_default:
+        resolved = [condition.default]
+
     op = condition.operator
     if op == "exists":
         return len(resolved) > 0
@@ -55,31 +58,48 @@ def _matches(condition: Condition, resolved: list[Any]) -> bool:
     raise ValueError(f"unknown operator: {op}")  # pragma: no cover — unreachable, enum-validated
 
 
+def _holds(condition: Condition | AnyOf, scope: dict[str, Any]) -> bool:
+    if isinstance(condition, AnyOf):
+        return any(_holds(c, scope) for c in condition.any_of)
+    return _matches(condition, _resolve(scope, condition.attribute.split(".")))
+
+
 def evaluate(check: Check, resource: Resource) -> bool:
     if resource.source not in check.targets:
         return False
     if resource.type not in check.detect.resource_types:
         return False
-    return all(
-        _matches(condition, _resolve(resource.attributes, condition.attribute.split(".")))
-        for condition in check.detect.conditions
+
+    if check.detect.within:
+        scopes = [
+            s
+            for s in _resolve(resource.attributes, check.detect.within.split("."))
+            if isinstance(s, dict)
+        ]
+    else:
+        scopes = [resource.attributes]
+
+    return any(all(_holds(c, scope) for c in check.detect.conditions) for scope in scopes)
+
+
+def make_finding(check: Check, resource: Resource) -> Finding:
+    return Finding(
+        check_id=check.id,
+        title=check.title,
+        nis2=check.nis2,
+        severity=check.severity,
+        source_file=resource.source_file,
+        line=resource.line,
+        resource=resource.address,
+        remediation=check.remediation,
     )
 
 
 def run_checks(checks: list[Check], resources: list[Resource]) -> list[Finding]:
-    findings = []
-    for check in checks:
-        for resource in resources:
-            if evaluate(check, resource):
-                findings.append(
-                    Finding(
-                        check_id=check.id,
-                        title=check.title,
-                        nis2=check.nis2,
-                        severity=check.severity,
-                        source_file=resource.source_file,
-                        line=resource.line,
-                        remediation=check.remediation,
-                    )
-                )
-    return findings
+    """Every (check, resource) match — no suppressions or config applied."""
+    return [
+        make_finding(check, resource)
+        for check in checks
+        for resource in resources
+        if evaluate(check, resource)
+    ]

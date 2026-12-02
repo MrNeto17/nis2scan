@@ -14,7 +14,7 @@ class CheckLoadError(Exception):
 
 def load_check_file(path: Path) -> Check:
     try:
-        raw = yaml.safe_load(path.read_text())
+        raw = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
     except yaml.YAMLError as exc:
         raise CheckLoadError(f"{path}: invalid YAML: {exc}") from exc
 

@@ -1,0 +1,32 @@
+id: STORAGE-002
+title: S3 public access block does not block all public access
+nis2:
+  article: "21(2)(i)"
+  area: "Access control and asset management"
+severity: high
+targets: [terraform]
+detect:
+  resource_types: [aws_s3_bucket_public_access_block, aws_s3_account_public_access_block]
+  conditions:
+    # All four settings default to false in the AWS provider, so omitting one leaves it off.
+    - any_of:
+        - attribute: block_public_acls
+          operator: equals
+          value: false
+          default: false
+        - attribute: block_public_policy
+          operator: equals
+          value: false
+          default: false
+        - attribute: ignore_public_acls
+          operator: equals
+          value: false
+          default: false
+        - attribute: restrict_public_buckets
+          operator: equals
+          value: false
+          default: false
+remediation: >
+  Set block_public_acls, block_public_policy, ignore_public_acls and
+  restrict_public_buckets all to true. Grant any external access that is
+  really needed through narrowly scoped bucket policies or presigned URLs.
